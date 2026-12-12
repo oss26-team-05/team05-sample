@@ -1,0 +1,16 @@
+# ClearVision (Team 05 PyPI library — MIT)
+clearvision-team05==0.1.0
+
+# Object Detection (BSD-3-Clause — MIT compatible, no AGPL)
+torch>=2.0.0
+torchvision>=0.15.0
+
+# Interactive Demo UI (Apache 2.0)
+streamlit>=1.30.0
+
+# Image & Array utilities (MIT-CMU / BSD-3-Clause)
+Pillow>=10.0.0
+numpy>=1.26.0
+
+# Testing (MIT)
+pytest>=7.0.0

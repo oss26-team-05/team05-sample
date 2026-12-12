@@ -6,10 +6,9 @@ import hashlib
 import io
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
 import streamlit as st
-from PIL import Image, ImageDraw
+from PIL import Image
 from team05 import (
     adjust_gamma,
     analyze_image,
@@ -19,49 +18,10 @@ from team05 import (
     recommend_pipeline,
 )
 
+from src.detector import detect_objects
+
 SAMPLES_DIR = Path("samples")
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
-
-
-@st.cache_resource
-def _load_fallback_detector():
-    import torch
-    from torchvision.models.detection import (
-        FasterRCNN_MobileNet_V3_Large_FPN_Weights,
-        fasterrcnn_mobilenet_v3_large_fpn,
-    )
-
-    weights = FasterRCNN_MobileNet_V3_Large_FPN_Weights.DEFAULT
-    model = fasterrcnn_mobilenet_v3_large_fpn(weights=weights).eval()
-    return torch, weights, model
-
-
-def _detect(img: Image.Image, score_threshold: float) -> tuple[dict[str, Any], Image.Image]:
-    try:
-        from src.detector import detect_objects
-
-        return detect_objects(img, score_threshold=score_threshold)
-    except ImportError:
-        pass
-
-    torch, weights, model = _load_fallback_detector()
-    rgb = img.convert("RGB")
-    with torch.no_grad():
-        pred = model([weights.transforms()(rgb)])[0]
-
-    cats = weights.meta["categories"]
-    keep = pred["scores"] >= score_threshold
-    boxes, scores = pred["boxes"][keep].tolist(), pred["scores"][keep].tolist()
-    labels = [cats[i] for i in pred["labels"][keep].tolist()]
-
-    vis = rgb.copy()
-    draw = ImageDraw.Draw(vis)
-    for (x1, y1, x2, y2), label, score in zip(boxes, labels, scores):
-        draw.rectangle([x1, y1, x2, y2], outline=(0, 255, 128), width=3)
-        draw.text((x1 + 4, max(0, y1 - 14)), f"{label} {score:.2f}", fill=(0, 255, 128))
-
-    avg_conf = sum(scores) / len(scores) if scores else 0.0
-    return {"count": len(scores), "labels": labels, "scores": scores, "boxes": boxes, "avg_confidence": avg_conf}, vis
 
 
 def _load_input_image() -> tuple[Image.Image | None, str]:
@@ -80,7 +40,8 @@ def _load_input_image() -> tuple[Image.Image | None, str]:
         return im.convert("RGB"), f"upload_{hashlib.md5(raw).hexdigest()[:8]}"
 
 
-def _format_labels(labels: list[str]) -> str:
+def _format_labels(objects: list[dict]) -> str:
+    labels = [obj["label"] for obj in objects]
     return ", ".join(f"{k} {v}개" for k, v in Counter(labels).most_common()) if labels else "탐지된 객체 없음"
 
 
@@ -135,26 +96,21 @@ def main() -> None:
         processed = dehaze_dark_channel(processed, omega=omega)
 
     with st.spinner("객체 탐지 실행 중..."):
-        before_res, before_vis = _detect(original, score_th)
-        after_res, after_vis = _detect(processed, score_th)
-
-    b_scores, a_scores = before_res.get("scores", []), after_res.get("scores", [])
-    b_cnt, a_cnt = before_res.get("count", len(b_scores)), after_res.get("count", len(a_scores))
-    b_conf = float(before_res.get("avg_confidence", sum(b_scores) / len(b_scores) if b_scores else 0.0))
-    a_conf = float(after_res.get("avg_confidence", sum(a_scores) / len(a_scores) if a_scores else 0.0))
+        before = detect_objects(original, score_threshold=score_th)
+        after = detect_objects(processed, score_threshold=score_th)
 
     st.subheader("객체 탐지 비교 (Before vs After)")
     s1, s2 = st.columns(2)
-    s1.metric("탐지 객체 수", f"{a_cnt}개", delta=f"{a_cnt - b_cnt:+d}개 (Before: {b_cnt}개)")
-    s2.metric("평균 신뢰도", f"{a_conf:.2%}", delta=f"{a_conf - b_conf:+.2%} (Before: {b_conf:.2%})")
+    s1.metric("탐지 객체 수", f"{after['count']}개", delta=f"{after['count'] - before['count']:+d}개 (Before: {before['count']}개)")
+    s2.metric("평균 신뢰도", f"{after['mean_score']:.2%}", delta=f"{after['mean_score'] - before['mean_score']:+.2%} (Before: {before['mean_score']:.2%})")
 
     left, right = st.columns(2)
     left.markdown("### Before (원본)")
-    left.image(before_vis, use_container_width=True)
-    left.caption("탐지 내역: " + _format_labels(before_res.get("labels", [])))
+    left.image(before["image"], use_container_width=True)
+    left.caption("탐지 내역: " + _format_labels(before["objects"]))
     right.markdown("### After (ClearVision 전처리)")
-    right.image(after_vis, use_container_width=True)
-    right.caption("탐지 내역: " + _format_labels(after_res.get("labels", [])))
+    right.image(after["image"], use_container_width=True)
+    right.caption("탐지 내역: " + _format_labels(after["objects"]))
 
     buf = io.BytesIO()
     processed.save(buf, format="PNG")

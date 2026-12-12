@@ -57,10 +57,13 @@ def save_comparison(before, after, output_path):
 def compare_detection(image, detect_objects, output_path):
     after, metrics, pipeline = preprocess_image(image)
 
-    before_result, before_image = detect_objects(image.copy())
-    after_result, after_image = detect_objects(after)
+    before_result = detect_objects(image.copy())
+    after_result = detect_objects(after)
 
-    save_comparison(before_image, after_image, output_path)
+    save_comparison(
+        before_result["image"],
+        after_result["image"],
+        output_path
+    )
 
     return before_result, after_result, metrics, pipeline
-

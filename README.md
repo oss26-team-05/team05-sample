@@ -29,16 +29,67 @@ pip install -r requirements.txt
 
 ---
 
-## 3. Usage (Planned)
+## 3. Usage
 
-- **CLI 비교 실행**: `python run_demo.py --image samples/night_road.jpg`
-- **웹 UI 데모 실행**: `streamlit run app.py`
+### CLI 비교 실행 (`run_demo.py`)
 
-*(각 모듈 구현 PR 머지 후 상세 실행 예시 및 Before/After 결과 이미지가 추가될 예정입니다.)*
+샘플 이미지 경로를 `--image` 인자로 전달하면 `clearvision-team05`의 자동 추천 파이프라인을 적용한 뒤, 전처리 전(Before)과 후(After)의 객체 탐지 수치(탐지 객체 수, 평균 신뢰도)를 터미널에 출력하고 나란히 비교한 이미지를 `outputs/<파일명>_comparison.jpg`에 저장합니다.
+
+```bash
+# 저조도 야간 도로
+python run_demo.py --image samples/night_road.jpg
+
+# 저조도 야간 보행자 거리
+python run_demo.py --image samples/night_pedestrian.jpg
+
+# 안개 낀 도로
+python run_demo.py --image samples/foggy_road.jpg
+```
+
+### 인터랙티브 웹 UI 데모 (`app.py`)
+
+Streamlit 웹 앱을 실행하면 브라우저에서 `samples/` 이미지를 선택하거나 직접 이미지를 업로드하여, `analyze_image` 진단 결과와 전처리 파라미터(`gamma`, `clip_limit`, `d`, `omega`)를 실시간으로 조절하며 Before / After 객체 탐지 결과를 비교할 수 있습니다.
+
+```bash
+streamlit run app.py
+```
 
 ---
 
-## 4. Dependencies & License Compatibility
+## 4. Sample Images & Demo Results
+
+### 샘플 이미지 목록 및 출처
+
+모든 테스트 이미지는 `samples/` 디렉토리에 가로 1024px 이하의 경량 `.jpg` 파일로 포함되어 있으며, 공개 라이선스 이미지를 사용했습니다.
+
+| 파일명 | 환경 | 출처 (Wikimedia Commons) | 라이선스 |
+| :--- | :--- | :--- | :--- |
+| `samples/night_road.jpg` | 저조도 야간 도심 도로 | [Omotesando Avenue at sunset from pedestrian bridge, Jingumae, Shibuya, Tokyo](https://commons.wikimedia.org/wiki/File:Omotesando_Avenue_at_sunset_from_pedestrian_bridge,_Jingumae,_Shibuya,_Tokyo.jpg) | CC BY 4.0 |
+| `samples/night_pedestrian.jpg` | 저조도 야간 보행자 거리 | [Dionysiou Areopagitou Pedestrian Street at night on March 23, 2020](https://commons.wikimedia.org/wiki/File:Dionysiou_Areopagitou_Pedestrian_Street_at_night_on_March_23,_2020.jpg) | CC BY-SA 4.0 |
+| `samples/foggy_road.jpg` | 안개 낀 도로 | [Car on Keys View Road driving through fog (24079400489)](https://commons.wikimedia.org/wiki/File:Car_on_Keys_View_Road_driving_through_fog_(24079400489).jpg) | Public Domain |
+
+### Before vs After 객체 탐지 비교 결과
+
+`Faster R-CNN MobileNetV3` (`score_threshold=0.50`) 기준, `run_demo.py` 실행 결과입니다.
+
+| 샘플 이미지 | 자동 추천 파이프라인 (`recommend_pipeline`) | Before 탐지 수 (평균 신뢰도) | After 탐지 수 (평균 신뢰도) | 변화량 |
+| :--- | :--- | :---: | :---: | :---: |
+| `samples/night_road.jpg` | `adjust_gamma` → `denoise_bilateral` | 26개 (73.48%) | **32개** (68.99%) | **+6개** / -4.49%p |
+| `samples/night_pedestrian.jpg` | `adjust_gamma` → `denoise_bilateral` | 0개 (0.00%) | **1개 (73.90%)** | **+1개 / +73.90%p** |
+| `samples/foggy_road.jpg` | `dehaze_dark_channel` | 1개 (55.15%) | 1개 (**73.98%**) | +0개 / **+18.83%p** |
+
+#### 1) 저조도 야간 도심 도로 (`night_road.jpg`)
+![Night Road Comparison](assets/night_road_comparison.jpg)
+
+#### 2) 저조도 야간 보행자 거리 (`night_pedestrian.jpg`)
+![Night Pedestrian Comparison](assets/night_pedestrian_comparison.jpg)
+
+#### 3) 안개 낀 도로 (`foggy_road.jpg`)
+![Foggy Road Comparison](assets/foggy_road_comparison.jpg)
+
+---
+
+## 5. Dependencies & License Compatibility
 
 본 프로젝트는 **MIT License**를 따르며, 모든 의존성 패키지는 MIT와 호환되는 허용적(Permissive) 라이선스만 사용합니다.
 
@@ -49,7 +100,7 @@ pip install -r requirements.txt
 
 ---
 
-## 5. Team (`oss26-team-05`)
+## 6. Team (`oss26-team-05`)
 
 - 이승준 (`@seungjun0307`)
 - 김원 (`@kimw0n`)

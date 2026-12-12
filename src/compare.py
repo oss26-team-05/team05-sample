@@ -29,6 +29,7 @@ def preprocess_image(image):
 
     return result, metrics, pipeline
 
+
 def save_comparison(before, after, output_path):
     from pathlib import Path
     from PIL import ImageDraw
@@ -51,4 +52,15 @@ def save_comparison(before, after, output_path):
     )
 
     comparison.save(output_path)
+
+
+def compare_detection(image, detect_objects, output_path):
+    after, metrics, pipeline = preprocess_image(image)
+
+    before_result, before_image = detect_objects(image.copy())
+    after_result, after_image = detect_objects(after)
+
+    save_comparison(before_image, after_image, output_path)
+
+    return before_result, after_result, metrics, pipeline
 
